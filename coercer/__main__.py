@@ -604,6 +604,12 @@ def parseArgs():
         help="Path for the file to log to (enables logging).",
     )
 
+    # Creating the "list" subparser ==============================================================================================================
+    mode_list = argparse.ArgumentParser(add_help=False)
+    mode_list.set_defaults(
+        log_file=None,
+    )
+
     # Adding the subparsers to the base parser
     subparsers = parser.add_subparsers(help="Mode", dest="mode", required=True)
     subparsers.add_parser(
@@ -621,9 +627,17 @@ def parseArgs():
         parents=[mode_fuzz],
         help="Tests every method with a list of exploit paths, and report when an authentication is received.",
     )
+    subparsers.add_parser(
+        "list",
+        parents=[mode_list],
+        help="List all available methods with their protocol, pipe and transport.",
+    )
 
     argcomplete.autocomplete(parser, always_complete_options=False)
     options = parser.parse_args()
+
+    if options.mode == "list":
+        return "", "", options
 
     # Parsing hashes
     lmhash, nthash = "", ""
@@ -653,12 +667,17 @@ def main():
     from coercer.core.modes.coerce import action_coerce
     from coercer.core.modes.fuzz import action_fuzz
     from coercer.core.modes.scan import action_scan
+    from coercer.core.modes.list import action_list
     from coercer.core.Reporter import reporter
     from coercer.network.smb import try_login
     from coercer.network.utils import can_listen_on_port, redirect_smb_packets
     from coercer.structures.Credentials import Credentials
 
     available_methods = find_and_load_coerce_methods()
+
+    if options.mode == "list":
+        action_list(available_methods)
+        return
 
     if (
         options.smb_port == 445

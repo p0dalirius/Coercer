@@ -21,6 +21,9 @@ dependencies = [
 [project.scripts]
 coercer="coercer.__main__:main"
 
+[tool.poetry]
+packages = [{ include = "coercer" }]
+
 [build-system]
 requires = ["poetry-core>=1.7.0"]
 build-backend = "poetry.core.masonry.api"

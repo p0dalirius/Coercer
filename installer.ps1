@@ -6,7 +6,8 @@ $StartingDirectory = Get-Location
 $PythonInstallerPath = Join-Path -Path $Env:TEMP -ChildPath "python-$PythonVersion.exe"
 
 $RepositoryArchivePath = Join-Path -Path $Env:TEMP -ChildPath "coercer.zip"
-$RepositoryFolderPath = Join-Path -Path $Env:TEMP -ChildPath "coercer-windows-support"
+$RepositoryExtractPath = Join-Path -Path $Env:TEMP -ChildPath "coercer-build"
+$RepositoryFolderPath = $null
 
 $MachinePythonKey = "HKLM:\Software\Python\PythonCore"
 $UserPythonKey = "HKCU:\Software\Python\PythonCore"
@@ -196,8 +197,19 @@ if (-not $FoundValidBuildTools) {
 # Download and unzip repository
 Write-Host 'Downloading repository...'
 Invoke-WebRequest -Uri "https://github.com/p0dalirius/coercer/archive/refs/heads/master.zip" -OutFile $RepositoryArchivePath
-Expand-Archive -Path $RepositoryArchivePath -DestinationPath $Env:TEMP -Force
+if (Test-Path -Path $RepositoryExtractPath) {
+    Remove-Item -Recurse -Force $RepositoryExtractPath
+}
+New-Item -ItemType Directory -Path $RepositoryExtractPath | Out-Null
+Expand-Archive -Path $RepositoryArchivePath -DestinationPath $RepositoryExtractPath -Force
 Remove-Item $RepositoryArchivePath
+
+# The archive contains a single top-level folder named after the repository and branch
+# (e.g. Coercer-master), so look it up instead of assuming its name.
+$RepositoryFolderPath = Get-ChildItem -Path $RepositoryExtractPath -Directory | Select-Object -First 1 -ExpandProperty FullName
+if (-not $RepositoryFolderPath) {
+    throw "The downloaded archive does not contain a repository folder, cannot continue."
+}
 
 # Begin build process
 Write-Host 'Beginning build process...'
@@ -262,7 +274,9 @@ Write-Host 'Cleaning up...'
 
 deactivate
 Set-Location -Path $StartingDirectory
-Remove-Item -Recurse -Force $RepositoryFolderPath
+if (Test-Path -Path $RepositoryExtractPath) {
+    Remove-Item -Recurse -Force $RepositoryExtractPath
+}
 
 if (-not $Flags['LeavePython']['Value'] -and (-not $FoundPython -or $Flags['OverridePython']['Value'])) {
     Write-Host 'Uninstalling Python...'
